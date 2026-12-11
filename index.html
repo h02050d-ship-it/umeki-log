@@ -144,6 +144,38 @@ header{ position:sticky; top:0; z-index:50; background:var(--main); color:#fff;
 .gate-card input:focus{ outline:none; border-color:var(--main); }
 #gateErr{ color:var(--danger); font-size:12.5px; min-height:18px; margin-bottom:4px; }
 #gateBtn{ width:100%; }
+
+/* ===== 写真記録（2026-12-11） ===== */
+#bigPhoto{ width:100%; padding:20px 0; font-size:19px; border-radius:14px; margin-bottom:8px; }
+#bigAdd.subadd{ padding:12px 0; font-size:15px; background:#fff; color:var(--main); border:1.5px solid var(--main); }
+.thumb{ width:46px; height:46px; border-radius:8px; object-fit:cover; background:#efebe9; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; }
+.st-wait{ color:var(--accent); font-weight:700; font-size:12px; }
+.st-fail{ color:var(--danger); font-weight:700; font-size:12px; }
+#camOvl{ display:none; position:fixed; inset:0; background:#000; z-index:150; flex-direction:column; }
+#camOvl.show{ display:flex; }
+#camBox{ position:relative; flex:1; overflow:hidden; }
+#camVideo{ width:100%; height:100%; object-fit:cover; }
+#camGuide{ position:absolute; left:7%; right:7%; top:14%; bottom:14%; border:3px dashed #ffeb3b; border-radius:6px; pointer-events:none; }
+#camTip{ position:absolute; left:0; right:0; top:10px; text-align:center; color:#fff; font-size:15px; font-weight:700; text-shadow:0 1px 3px #000; padding:0 10px; }
+#camInfo{ position:absolute; left:0; right:0; bottom:8px; text-align:center; color:#ffeb3b; font-size:14px; font-weight:700; text-shadow:0 1px 3px #000; }
+#camBar{ display:flex; align-items:center; justify-content:space-around; padding:14px 0 22px; background:#111; }
+#camShot{ width:74px; height:74px; border-radius:50%; border:5px solid #fff; background:#e0e0e0; }
+#camShot:active{ background:#fff; }
+.camSide{ color:#fff; background:none; border:none; font-size:15px; width:90px; }
+#resImg{ width:100%; border-radius:10px; background:#efebe9; min-height:120px; display:block; }
+#resBig{ font-size:22px; font-weight:800; text-align:center; margin:10px 0 4px; color:var(--main-dk); }
+#resSub{ font-size:12.5px; text-align:center; color:var(--sub); margin-bottom:6px; }
+
+/* ===== 在庫タブ ===== */
+#zaikoTab{ display:none; padding:10px 12px; }
+.zk{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.zk .t{ font-weight:700; font-size:14.5px; }
+.zk .v{ display:flex; gap:8px; margin-top:6px; }
+.zk .v div{ flex:1; background:#f8f5f3; border-radius:8px; padding:6px; text-align:center; font-size:11px; color:var(--sub); }
+.zk .v b{ display:block; font-size:17px; color:var(--text); }
+.zk .red b{ color:var(--danger); }
+.anc{ display:grid; grid-template-columns:1fr 70px 70px; gap:6px; align-items:center; font-size:13px; }
+.anc input{ width:100%; border:1.5px solid var(--line); border-radius:8px; padding:7px 4px; font-size:16px; text-align:center; }
 </style>
 <script src="https://h02050d-ship-it.github.io/tool-portal/netguard.js"></script>
 <script src="https://h02050d-ship-it.github.io/tool-portal/tu.js" defer></script>
@@ -170,11 +202,13 @@ header{ position:sticky; top:0; z-index:50; background:var(--main); color:#fff;
 <div id="tabs">
   <button class="tab on" id="tabInput">📝 入力</button>
   <button class="tab" id="tabSum">📊 集計</button>
+  <button class="tab" id="tabZaiko">📦 在庫</button>
 </div>
 
 <div id="inputTab">
   <div style="padding:14px 12px 6px">
-    <button class="btn btn-main" id="bigAdd">＋ 作業を記録</button>
+    <button class="btn btn-main" id="bigPhoto">📷 写真で記録</button>
+    <button class="btn subadd" id="bigAdd">＋ 段数を手で入れる</button>
   </div>
   <div id="recentWrap" style="padding:4px 12px 10px"></div>
 </div>
@@ -186,13 +220,76 @@ header{ position:sticky; top:0; z-index:50; background:var(--main); color:#fff;
   <div id="sumBody"><div class="empty">まだ記録がありません</div></div>
 </div>
 
+<div id="zaikoTab">
+  <div class="flabel" style="margin:4px 2px 6px">工程在庫（1段＝8枚）と残り日数</div>
+  <div id="zaikoBody"><div class="empty"><div class="spin"></div>読み込み中…</div></div>
+  <div class="flabel" style="margin:14px 2px 6px">今の在庫を数えて入れる（たまに・棚卸のとき）</div>
+  <div class="zk">
+    <div class="anc" id="ancGrid"></div>
+    <div style="font-size:11.5px;color:var(--sub);margin-top:8px">数えた段数を入れて保存すると、今日を基準に「記録した量」と「加工予定表で使った量」で自動で増減します。空欄の所は変えません。</div>
+    <div class="sh-btns"><button class="btn btn-main" id="ancSave">この数で保存</button></div>
+  </div>
+</div>
+
+<!-- 写真の選択シート -->
+<div class="ovl" id="phOvl">
+  <div class="sheet">
+    <div class="sh-item">📷 写真で記録</div>
+    <div class="sh-spec">製品→作業→長さを選んで、山の側面（木口）を撮るだけ</div>
+    <div class="flabel">製品</div><div class="chips big" id="phSeihin"></div>
+    <div class="flabel" style="margin-top:12px">作業</div><div class="chips big" id="phSagyo"></div>
+    <div class="flabel" style="margin-top:12px">長さ</div><div class="chips big" id="phLen"></div>
+    <div class="sh-btns">
+      <button class="btn btn-sub" id="phCancel">キャンセル</button>
+      <button class="btn btn-main" id="phGo">📷 カメラを開く</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="phFile" accept="image/*" capture="environment" style="display:none">
+
+<!-- カメラ（枠ガイド付き） -->
+<div id="camOvl">
+  <div id="camBox">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div id="camGuide"></div>
+    <div id="camTip">山の側面（木口）を正面から・黄色い枠いっぱいに<br>床の目印の位置から撮ってください</div>
+    <div id="camInfo"></div>
+  </div>
+  <div id="camBar">
+    <button class="camSide" id="camClose">やめる</button>
+    <button id="camShot" aria-label="撮影"></button>
+    <button class="camSide" id="camAlt">写真を選ぶ</button>
+  </div>
+</div>
+
+<!-- 読取結果 -->
+<div class="ovl" id="resOvl">
+  <div class="sheet">
+    <div class="sh-item" id="resTitle">読み取り結果</div>
+    <div id="resBig"></div>
+    <div id="resSub"></div>
+    <img id="resImg" alt="">
+    <div class="frow" style="margin-top:12px" id="resEdit">
+      <button type="button" class="step" id="resMinus">−</button>
+      <div class="fcol"><div class="flabel">違っていたら段数を直す（1段=8枚）</div><select class="finput" id="resDan"></select></div>
+      <button type="button" class="step" id="resPlus">＋</button>
+    </div>
+    <div class="sh-btns">
+      <button class="btn btn-del" id="resDel">取り消す</button>
+      <button class="btn btn-sub" id="resClose">OK</button>
+      <button class="btn btn-main" id="resSave" style="display:none">直して保存</button>
+    </div>
+  </div>
+</div>
+
 <!-- 入力シート -->
 <div class="ovl" id="shOvl">
   <div class="sheet" id="shSheet">
     <div class="sh-item" id="sh-title">作業を記録</div>
     <div class="sh-spec" id="sh-sub">作業→長さ→段数の順にタップ（1段=8枚固定）</div>
     <div id="selWrap">
-      <div class="flabel">作業</div><div class="chips big" id="sagyoChips"></div>
+      <div class="flabel">製品</div><div class="chips big" id="seihinChips"></div>
+      <div class="flabel" style="margin-top:12px">作業</div><div class="chips big" id="sagyoChips"></div>
       <div class="flabel" style="margin-top:12px">長さ</div><div class="chips big" id="lenChips"></div>
     </div>
     <div class="frow" style="margin-top:12px">
@@ -272,6 +369,7 @@ function esc(s){ return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&
 let toastTimer=null;
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function nowTs(){ const d=new Date(); return todayStr()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0"); }
 function newId(){ return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8); }
 function sagyoColor(s){ return s==="穴あけ"?"var(--ana)":"var(--ume)"; }
 
@@ -348,15 +446,21 @@ async function refreshRows(){
     const j=await apiGet("umeList",{});
     if(j&&j.ok){
       const server=j.rows||[];
-      const pendAdds=QUEUE.filter(q=>q.op==="add").map(q=>Object.assign({},q.data,{taba:Number(q.data.dan)||0,maisu:(Number(q.data.dan)||0)*MAI_PER_DAN,sync:"pending"}));
+      const pendAdds=QUEUE.filter(q=>q.op==="add"||q.op==="photo").map(q=>q.op==="photo"
+        ? Object.assign({},q.data,{b64:undefined,dan:"",taba:"",maisu:"",status:"送信待ち",photo:"local",sync:"pending"})
+        : Object.assign({},q.data,{taba:Number(q.data.dan)||0,maisu:(Number(q.data.dan)||0)*MAI_PER_DAN,sync:"pending"}));
       const delIds=new Set(QUEUE.filter(q=>q.op==="delete").map(q=>q.data.id));
       const updMap={}; QUEUE.forEach(q=>{ if(q.op==="update") updMap[q.data.id]=q.data; });
+      const before={}; ROWS.forEach(r=>{ before[r.id]=r.status; });
       ROWS=server.filter(r=>!delIds.has(r.id)).map(r=>{
         if(updMap[r.id]){ const d=Number(updMap[r.id].dan)||0; return Object.assign({},r,{dan:d,taba:d,maisu:d*MAI_PER_DAN,sync:"pending"}); }
         return Object.assign(r,{sync:"ok"});
       }).concat(pendAdds.filter(p=>!server.some(s=>s.id===p.id)));
       saveLS(ROWS_KEY,ROWS);
       renderAll();
+      // 自分が撮った写真の読み取りが終わったら、その場で結果を大きく出す
+      ROWS.forEach(r=>{ if(MY_SHOTS.has(r.id) && (r.status==="読取済"||r.status==="読取失敗") && !$("resOvl").classList.contains("show")){ MY_SHOTS.delete(r.id); saveLS("umeki_myshots",[...MY_SHOTS]); openResult(r); } });
+      schedulePoll();
     } else if(j&&j.error==="unauthorized"){ clearCreds(); showGate("ログインし直してください"); }
   }catch(e){ /* キャッシュ表示のまま */ }
 }
@@ -370,7 +474,7 @@ async function flushQueue(){
     while(QUEUE.length){
       const q=QUEUE[0];
       q.inflight=true; // 送信中の追加を編集・削除でキュー上書きすると、送信済みの行がサーバーに孤児で残るため印を付ける
-      const act=q.op==="add"?"umeAdd":q.op==="update"?"umeUpdate":"umeDelete";
+      const act=q.op==="add"?"umeAdd":q.op==="photo"?"umePhotoAdd":q.op==="update"?"umeUpdate":"umeDelete";
       let j;
       try{ j=await apiPost(act,q.data); } finally{ delete q.inflight; }
       if(j&&(j.ok||j.dup||j.missing)){ QUEUE.shift(); saveLS(QUEUE_KEY,QUEUE); updateStats(); }
@@ -396,21 +500,27 @@ $("h-date").addEventListener("change",()=>{
 /* ===== タブ ===== */
 $("tabInput").onclick=()=>setTab("input");
 $("tabSum").onclick=()=>{ setTab("sum"); refreshRows(); };
+$("tabZaiko").onclick=()=>{ setTab("zaiko"); loadZaiko(); };
 function setTab(t){
   $("tabInput").classList.toggle("on",t==="input");
   $("tabSum").classList.toggle("on",t==="sum");
+  $("tabZaiko").classList.toggle("on",t==="zaiko");
   $("inputTab").style.display=t==="input"?"":"none";
   $("sumTab").style.display=t==="sum"?"block":"none";
+  $("zaikoTab").style.display=t==="zaiko"?"block":"none";
 }
 
 /* ===== 入力シート（チップ選択式）===== */
 const SAGYO_LIST=["埋木","穴あけ"];
 const LEN_LIST=["2m","3m","4m"];
 const DAN_DEFAULT=20, DAN_MAX=99; // プルダウンは20起点で上下に選ぶ
-let selSagyo="",selLen="";
+const SEIHIN_LIST=["自社品","ナイスオリジナル"];
+let selSagyo="",selLen="",selSeihin=loadLS("umeki_seihin","自社品");
 function chipsHtml(list,sel){ return list.map(v=>'<button type="button" class="chip'+(sel===v?" sel":"")+'" data-v="'+esc(v)+'">'+esc(v)+'</button>').join(""); }
 function bindChips(id,fn){ document.querySelectorAll("#"+id+" .chip").forEach(el=>{ el.onclick=()=>fn(el.dataset.v); }); }
 function renderChips(){
+  $("seihinChips").innerHTML=chipsHtml(SEIHIN_LIST,selSeihin);
+  bindChips("seihinChips",v=>{ selSeihin=v; saveLS("umeki_seihin",v); renderChips(); });
   $("sagyoChips").innerHTML=chipsHtml(SAGYO_LIST,selSagyo);
   $("lenChips").innerHTML=chipsHtml(LEN_LIST,selLen);
   bindChips("sagyoChips",v=>{ selSagyo=v; renderChips(); });
@@ -466,9 +576,9 @@ $("sh-save").onclick=()=>{
   } else {
     if(!selSagyo){ toast("作業（埋木/穴あけ）を選んでください"); return; }
     if(!selLen){ toast("長さを選んでください"); return; }
-    const row={ id:newId(), date:curDate, sagyo:selSagyo, len:selLen, dan, taba:dan, maisu:dan*MAI_PER_DAN, who:"", ts:"", sync:"pending" };
+    const row={ id:newId(), date:curDate, sagyo:selSagyo, len:selLen, seihin:selSeihin, dan, taba:dan, maisu:dan*MAI_PER_DAN, who:"", ts:nowTs(), sync:"pending" };
     ROWS.push(row);
-    enqueue("add",{id:row.id,date:row.date,sagyo:row.sagyo,len:row.len,dan});
+    enqueue("add",{id:row.id,date:row.date,sagyo:row.sagyo,len:row.len,seihin:row.seihin,dan});
     toast("記録: "+selSagyo+" "+selLen+" "+dan+"段 = "+dan+"束");
   }
   saveLS(ROWS_KEY,ROWS);
@@ -496,15 +606,22 @@ function renderRecent(){
     $("recentWrap").innerHTML='<div class="empty"><div class="big">🪵</div>'+esc(dayLabel)+'の記録はまだありません<br><span style="font-size:12px">「＋ 作業を記録」→ 埋木/穴あけ → 長さ → 段数<br>1段=8枚固定なので 段数＝8入の束数です</span></div>';
     return;
   }
-  $("recentWrap").innerHTML='<div class="flabel" style="margin:8px 2px 6px">'+esc(dayLabel)+'の記録（タップで修正）</div>'+rows.slice().reverse().map(r=>{
+  $("recentWrap").innerHTML='<div class="flabel" style="margin:8px 2px 6px">'+esc(dayLabel)+'の記録（タップで確認・修正）</div>'+rows.slice().reverse().map(r=>{
+    const isPh=!!r.photo;
+    let cnt;
+    if(r.status==="送信待ち") cnt='<span class="st-wait">📤 送信待ち</span>';
+    else if(r.status==="読取待ち") cnt='<span class="st-wait">⏳ 読み取り中…</span>'+(waitTooLong(r)?'<div class="st-fail" style="font-weight:500">PCで読取待ち・手で直せます</div>':'');
+    else if(r.status==="読取失敗") cnt='<span class="st-fail">読み取れず→タップして段数を入力</span>';
+    else cnt='<span class="done">'+(Number(r.dan)||0)+'段＝'+(Number(r.taba)||0)+'束</span>'+(r.status==="手直し"?'<div style="font-size:10.5px;color:var(--sub)">手で修正</div>':'');
     return '<div class="item" data-id="'+esc(r.id)+'">'+
+      (isPh?'<div class="thumb">📷</div>':'')+
       '<div><div class="nm"><span class="sagyob" style="background:'+sagyoColor(r.sagyo)+'">'+esc(r.sagyo)+'</span>'+esc(r.len)+'</div>'+
-      '<div class="spec">'+esc((r.ts||"").slice(11,16))+'</div></div>'+
-      '<div class="cnt"><span class="done">'+(Number(r.dan)||0)+'段＝'+(Number(r.taba)||0)+'束</span>'+
-      (r.sync==="pending"?'<div class="sync-p">●未送信</div>':'')+'</div></div>';
+      '<div class="spec">'+esc((r.ts||"").slice(11,16))+'　'+esc(r.seihin||"自社品")+'</div></div>'+
+      '<div class="cnt">'+cnt+
+      (r.sync==="pending"&&r.status!=="送信待ち"?'<div class="sync-p">●未送信</div>':'')+'</div></div>';
   }).join("");
   document.querySelectorAll("#recentWrap .item").forEach(el=>{
-    el.onclick=()=>{ const r=ROWS.find(x=>x.id===el.dataset.id); if(r) openSheet(r); };
+    el.onclick=()=>{ const r=ROWS.find(x=>x.id===el.dataset.id); if(!r) return; if(r.photo) openResult(r); else openSheet(r); };
   });
 }
 function updateStats(){
@@ -556,7 +673,14 @@ function renderSum(){
       '<span class="meta">'+(g.pend?'<span class="sync-p">●未送信</span> ':'')+(g.dan*MAI_PER_DAN).toLocaleString()+'枚</span></div>'
     ).join("");
     const dLabel=ds===today?ds+"（今日）":ds;
-    return '<div class="grp"><div class="grp-h"><span class="nm">'+esc(dLabel)+'</span><span class="sum">計 '+total.toLocaleString()+'束（8入）</span></div>'+lines+'</div>';
+    // 作業時間＝その日の最初と最後の記録の間（写真の撮影時刻で自動・誰も書かなくてよい）
+    const tss=rows.map(r=>r.ts||"").filter(Boolean).sort();
+    let hrs="";
+    if(tss.length>=2){
+      const h=(new Date(tss[tss.length-1].replace(" ","T"))-new Date(tss[0].replace(" ","T")))/3600000;
+      if(h>0.2) hrs='<div class="row" style="color:var(--sub);font-size:12px">⏱ '+tss[0].slice(11,16)+'〜'+tss[tss.length-1].slice(11,16)+'（約'+(Math.round(h*10)/10)+'時間）　1時間あたり 約'+(Math.round(total/h*10)/10)+'段</div>';
+    }
+    return '<div class="grp"><div class="grp-h"><span class="nm">'+esc(dLabel)+'</span><span class="sum">計 '+total.toLocaleString()+'束（8入）</span></div>'+lines+hrs+'</div>';
   }).join("");
 }
 
@@ -596,6 +720,188 @@ function calcRender(){
   const v=calcEval(calcExpr);
   $("calcRes").textContent=v!=null?v.toLocaleString(undefined,{maximumFractionDigits:6}):(calcExpr?"…":"0");
 }
+
+/* ===== 写真記録（2026-12-11） =====
+ * 撮影→縮小JPEG→キュー(op:photo)→GAS umePhotoAdd（Driveへ保存・行は「読取待ち」）
+ * →会社PCが1〜2分で読み取り→結果画像（段・列の番号入り）と段数が返る→この端末で撮った分は自動で大きく表示 */
+const MY_SHOTS=new Set(loadLS("umeki_myshots",[]));
+let phSeihin=selSeihin, phSagyo=loadLS("umeki_ph_sagyo","埋木"), phLen=loadLS("umeki_ph_len","");
+function renderPhChips(){
+  $("phSeihin").innerHTML=chipsHtml(SEIHIN_LIST,phSeihin);
+  $("phSagyo").innerHTML=chipsHtml(SAGYO_LIST,phSagyo);
+  $("phLen").innerHTML=chipsHtml(LEN_LIST,phLen);
+  bindChips("phSeihin",v=>{ phSeihin=v; renderPhChips(); });
+  bindChips("phSagyo",v=>{ phSagyo=v; renderPhChips(); });
+  bindChips("phLen",v=>{ phLen=v; renderPhChips(); });
+}
+$("bigPhoto").onclick=()=>{ renderPhChips(); $("phOvl").classList.add("show"); };
+$("phCancel").onclick=()=>$("phOvl").classList.remove("show");
+$("phOvl").addEventListener("click",e=>{ if(e.target===$("phOvl")) $("phOvl").classList.remove("show"); });
+$("phGo").onclick=()=>{
+  if(!phLen){ toast("長さを選んでください"); return; }
+  saveLS("umeki_ph_sagyo",phSagyo); saveLS("umeki_ph_len",phLen); saveLS("umeki_seihin",phSeihin);
+  $("phOvl").classList.remove("show");
+  openCamera();
+};
+let camStream=null;
+async function openCamera(){
+  $("camInfo").textContent=phSagyo+"　"+phLen+"　"+phSeihin;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ $("phFile").click(); return; }
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    $("camVideo").srcObject=camStream;
+    $("camOvl").classList.add("show");
+  }catch(e){ $("phFile").click(); } // カメラを使えない時はいつもの写真選択
+}
+function closeCamera(){
+  $("camOvl").classList.remove("show");
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+}
+$("camClose").onclick=closeCamera;
+$("camAlt").onclick=()=>{ closeCamera(); $("phFile").click(); };
+$("camShot").onclick=()=>{
+  const v=$("camVideo"); if(!v.videoWidth){ toast("カメラの準備中です"); return; }
+  const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
+  c.getContext("2d").drawImage(v,0,0);
+  closeCamera();
+  sendShot(shrink(c));
+};
+$("phFile").addEventListener("change",()=>{
+  const f=$("phFile").files[0]; $("phFile").value=""; if(!f) return;
+  const img=new Image(); const url=URL.createObjectURL(f);
+  img.onload=()=>{ const c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight; c.getContext("2d").drawImage(img,0,0); URL.revokeObjectURL(url); sendShot(shrink(c)); };
+  img.onerror=()=>toast("写真を読み込めませんでした");
+  img.src=url;
+});
+// 長い辺1600pxのJPEGへ縮める（段の境目が見える解像度は残す）
+function shrink(src){
+  const k=Math.min(1,1600/Math.max(src.width,src.height));
+  const c=document.createElement("canvas"); c.width=Math.round(src.width*k); c.height=Math.round(src.height*k);
+  c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",0.82).split(",")[1];
+}
+function sendShot(b64){
+  const id=newId();
+  const ts=nowTs();
+  const data={id,date:curDate,sagyo:phSagyo,len:phLen,seihin:phSeihin,b64,mime:"image/jpeg",ts};
+  const row={id,date:curDate,sagyo:phSagyo,len:phLen,seihin:phSeihin,dan:"",taba:"",maisu:"",ts,status:"送信待ち",photo:"local",sync:"pending"};
+  ROWS.push(row); MY_SHOTS.add(id); saveLS("umeki_myshots",[...MY_SHOTS]);
+  try{ enqueue("photo",data); }
+  catch(e){ QUEUE=QUEUE.filter(q=>q.data.id!==id); flushQueue(); }
+  saveLS(ROWS_KEY,ROWS.map(r=>Object.assign({},r,{b64:undefined})));
+  renderAll();
+  toast("送りました。1〜2分で結果が出ます");
+  schedulePoll();
+}
+// 読取待ちがある間だけ15秒ごとに確認（画面を見ている時だけ）
+let pollTimer=null;
+function schedulePoll(){
+  clearTimeout(pollTimer);
+  const waiting=ROWS.some(r=>r.status==="読取待ち"||r.status==="送信待ち");
+  if(waiting&&!document.hidden) pollTimer=setTimeout(()=>{ flushQueue(); refreshRows(); },15000);
+}
+function waitTooLong(r){ return r.status==="読取待ち" && r.ts && (Date.now()-new Date(r.ts.replace(" ","T")).getTime())>8*60000; }
+
+/* ===== 読取結果の表示・修正 ===== */
+let resRow=null;
+const IMG_CACHE={};
+(function(){ let h=""; for(let i=1;i<=DAN_MAX;i++) h+='<option value="'+i+'">'+i+'段</option>'; $("resDan").innerHTML=h; })();
+async function openResult(r){
+  resRow=r;
+  $("resTitle").textContent=r.sagyo+"　"+r.len+"　"+(r.seihin||"自社品")+"（"+(r.ts||"").slice(11,16)+"）";
+  const dan=Number(r.dan)||0;
+  if(r.status==="読取待ち"||r.status==="送信待ち"){ $("resBig").textContent="⏳ 読み取り中…"; $("resSub").textContent=waitTooLong(r)?"会社PCが止まっているかもしれません。下で段数を入れれば記録できます":"1〜2分で結果が出ます（このままお待ちいただくか、閉じても大丈夫です）"; }
+  else if(r.status==="読取失敗"){ $("resBig").textContent="読み取れませんでした"; $("resSub").textContent="下で段数を選んで「直して保存」を押してください"+(r.memo?"（"+r.memo+"）":""); }
+  else { $("resBig").textContent=dan+"段 ＝ 8入"+dan+"束（"+(dan*MAI_PER_DAN)+"枚）"; $("resSub").textContent=(r.status==="手直し"?"手で修正済み":"線が板の境目に重なっていればOK・ずれていたら段数を直してください")+(r.retsu?"　列 "+r.retsu:""); }
+  $("resDan").value=String(dan||DAN_DEFAULT);
+  $("resSave").style.display="none";
+  $("resImg").removeAttribute("src");
+  $("resOvl").classList.add("show");
+  if(r.photo&&r.photo!=="local"){
+    const kind=(r.status==="読取済"||r.status==="読取失敗"||r.status==="手直し")&&r.result?"result":"orig";
+    const key=r.id+"|"+kind+"|"+(r.result||"");
+    try{
+      if(!IMG_CACHE[key]){ const j=await apiGet("umePhoto",{id:r.id,kind}); if(j&&j.ok) IMG_CACHE[key]="data:"+j.mime+";base64,"+j.b64; }
+      if(resRow===r&&IMG_CACHE[key]) $("resImg").src=IMG_CACHE[key];
+    }catch(e){}
+  }
+}
+function resChanged(){ $("resSave").style.display=(Number($("resDan").value)!==(Number(resRow&&resRow.dan)||0))?"":"none"; }
+$("resDan").addEventListener("change",resChanged);
+$("resPlus").onclick=()=>{ $("resDan").value=String(Math.min(DAN_MAX,(Number($("resDan").value)||0)+1)); resChanged(); };
+$("resMinus").onclick=()=>{ $("resDan").value=String(Math.max(1,(Number($("resDan").value)||0)-1)); resChanged(); };
+$("resClose").onclick=()=>{ $("resOvl").classList.remove("show"); resRow=null; };
+$("resSave").onclick=()=>{
+  if(!resRow) return;
+  const dan=Number($("resDan").value)||0; if(!(dan>0)) return;
+  if(resRow.status==="送信待ち"){ toast("写真の送信が終わってから直してください"); return; }
+  resRow.dan=dan; resRow.taba=dan; resRow.maisu=dan*MAI_PER_DAN; resRow.status="手直し"; resRow.sync="pending";
+  MY_SHOTS.delete(resRow.id); saveLS("umeki_myshots",[...MY_SHOTS]);
+  enqueue("update",{id:resRow.id,dan});
+  saveLS(ROWS_KEY,ROWS); renderAll();
+  toast("直しました: "+dan+"段＝"+dan+"束");
+  $("resOvl").classList.remove("show"); resRow=null;
+};
+$("resDel").onclick=()=>{
+  if(!resRow) return;
+  if(!confirm("この記録を取り消しますか？（写真も消えます）")) return;
+  const id=resRow.id;
+  ROWS=ROWS.filter(r=>r.id!==id); MY_SHOTS.delete(id); saveLS("umeki_myshots",[...MY_SHOTS]);
+  const qi=QUEUE.findIndex(q=>(q.op==="photo"||q.op==="add")&&q.data.id===id&&!q.inflight);
+  if(qi>=0){ QUEUE.splice(qi,1); saveLS(QUEUE_KEY,QUEUE); } else enqueue("delete",{id});
+  saveLS(ROWS_KEY,ROWS); renderAll();
+  toast("取り消しました");
+  $("resOvl").classList.remove("show"); resRow=null;
+};
+
+/* ===== 在庫タブ ===== */
+let ZAIKO=null;
+async function loadZaiko(){
+  renderAncGrid();
+  try{
+    const j=await apiGet("umeStock",{});
+    if(j&&j.ok){ ZAIKO=j; renderZaiko(); }
+    else $("zaikoBody").innerHTML='<div class="empty">読み込めませんでした</div>';
+  }catch(e){ $("zaikoBody").innerHTML='<div class="empty">通信に失敗しました</div>'; }
+}
+function dan8(mai){ return Math.round((Number(mai)||0)/MAI_PER_DAN); }
+function renderZaiko(){
+  const st=(ZAIKO&&ZAIKO.stock)||[];
+  if(!st.length){ $("zaikoBody").innerHTML='<div class="empty">まだデータがありません</div>'; return; }
+  $("zaikoBody").innerHTML=st.map(s=>{
+    const per=s.perDayMai/MAI_PER_DAN;
+    const red=s.daysLeft!=null&&s.daysLeft<5;
+    return '<div class="zk"><div class="t">'+esc(s.seihin)+'　'+esc(s.len)+'</div><div class="v">'+
+      '<div class="'+(red?"red":"")+'"><b>'+(s.ume==null?"—":dan8(s.ume)+"段")+'</b>埋木済み'+(s.daysLeft!=null?'<br>あと約'+s.daysLeft+'日分':'')+'</div>'+
+      '<div><b>'+(s.ana==null?"—":dan8(s.ana)+"段")+'</b>穴あけ済み</div>'+
+      '<div><b>'+(per?Math.round(per*10)/10+"段":"—")+'</b>1日に使う量<br>(直近'+(ZAIKO.rateWeeks||8)+'週)</div>'+
+      '<div><b>'+(s.backlogMai?dan8(s.backlogMai)+"段":"0")+'</b>加工予定に<br>入っている分</div>'+
+      '</div></div>';
+  }).join("")+'<div style="font-size:11px;color:var(--sub);margin:2px 4px 10px">「—」は下で今の在庫をまだ入れていない所です。1日に使う量＝丸節の出荷実績（営業日あたり）。</div>';
+}
+function renderAncGrid(){
+  let h='<div style="font-weight:700;font-size:12px;color:var(--sub)"></div><div style="font-weight:700;font-size:11.5px;color:var(--sub);text-align:center">穴あけ済み</div><div style="font-weight:700;font-size:11.5px;color:var(--sub);text-align:center">埋木済み</div>';
+  SEIHIN_LIST.forEach(sh=>LEN_LIST.forEach(len=>{
+    h+='<div>'+esc(sh)+' '+esc(len)+'</div><input type="number" inputmode="numeric" min="0" placeholder="段" data-k="'+esc(sh+"|穴あけ済み|"+len)+'"><input type="number" inputmode="numeric" min="0" placeholder="段" data-k="'+esc(sh+"|埋木済み|"+len)+'">';
+  }));
+  $("ancGrid").innerHTML=h;
+}
+$("ancSave").onclick=async()=>{
+  const anchors=[];
+  document.querySelectorAll("#ancGrid input").forEach(el=>{
+    if(el.value==="") return;
+    const [seihin,kotei,len]=el.dataset.k.split("|");
+    anchors.push({seihin,kotei,len,taba:Math.max(0,Math.floor(Number(el.value)||0)),date:todayStr()});
+  });
+  if(!anchors.length){ toast("数を入れてください"); return; }
+  $("ancSave").disabled=true;
+  try{
+    const j=await apiPost("umeAnchorSet",{anchors});
+    if(j&&j.ok){ toast(anchors.length+"か所の在庫を保存しました"); renderAncGrid(); loadZaiko(); }
+    else toast("保存できませんでした");
+  }catch(e){ toast("通信に失敗しました"); }
+  $("ancSave").disabled=false;
+};
 
 boot();
 </script>
